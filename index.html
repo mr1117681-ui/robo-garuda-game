@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+<title>ROBO-GARUDA: Sky Delivery — Meshy Z-Axis Awards</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #0a1626;
+    font-family: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif;
+    color: #eaf2f8;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #wrap { position: relative; width: min(98vw, 960px); aspect-ratio: 960 / 540; }
+  #gl { width: 100%; height: 100%; display: block; border-radius: 10px;
+    box-shadow: 0 0 0 3px #0d9488, 0 0 40px rgba(13,148,136,.45); touch-action: none; }
+  /* ---------- HUD ---------- */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; pointer-events: none; z-index: 5;
+    font-weight: bold; text-shadow: 2px 2px 0 rgba(0,0,0,.55);
+  }
+  #hud .pill {
+    background: rgba(0,0,0,.55); border: 2px solid #0d9488; border-radius: 8px;
+    padding: 4px 10px; font-size: 14px; white-space: nowrap; color: #fde68a;
+  }
+  #hud .pill.teal { color: #5eead4; }
+  #hud .pill.white { color: #fff; }
+  #hullwrap { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.55);
+    border: 2px solid #0d9488; border-radius: 8px; padding: 4px 10px; }
+  #hullwrap .heart { font-size: 15px; color: #f87171; }
+  #hullwrap .heart.off { color: #374151; }
+  .hbtn {
+    pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55);
+    border: 2px solid #0d9488; border-radius: 8px; color: #eaf2f8;
+    font-family: inherit; font-weight: bold; font-size: 15px; padding: 4px 10px;
+  }
+  .hbtn:hover { border-color: #fbbf24; }
+  #toast {
+    position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
+    z-index: 6; pointer-events: none; text-align: center;
+    font-size: clamp(22px, 4vw, 36px); font-weight: bold; letter-spacing: 2px;
+    color: #fbbf24; text-shadow: 3px 3px 0 rgba(0,0,0,.7);
+    opacity: 0; transition: opacity .2s;
+  }
+  /* ---------- Screens ---------- */
+  .screen {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 12px; padding: 20px;
+    background: rgba(4,12,24,.82); border-radius: 10px;
+  }
+  .hidden { display: none !important; }
+  h1 {
+    font-size: clamp(26px, 5vw, 44px); letter-spacing: 2px; color: #fbbf24;
+    text-shadow: 3px 3px 0 #0f766e, 6px 6px 0 rgba(0,0,0,.6);
+  }
+  h1 .teal { color: #2dd4bf; }
+  h2 { font-size: clamp(20px, 4vw, 30px); color: #f87171; text-shadow: 3px 3px 0 #000; letter-spacing: 2px; }
+  .sub { color: #5eead4; font-size: clamp(12px, 2vw, 16px); font-style: italic; }
+  .rules { font-size: clamp(11px, 1.8vw, 14px); line-height: 1.7; color: #d1d5db; max-width: 580px; }
+  .rules b { color: #fbbf24; }
+  .bigbtn {
+    cursor: pointer; font-family: inherit; font-weight: bold; letter-spacing: 2px;
+    font-size: clamp(16px, 2.6vw, 22px); color: #0f172a;
+    background: linear-gradient(180deg,#2dd4bf,#0d9488);
+    border: 3px solid #000; border-radius: 10px; padding: 12px 34px;
+    box-shadow: 0 5px 0 #134e4a, 0 8px 16px rgba(0,0,0,.5);
+  }
+  .bigbtn:active { transform: translateY(4px); box-shadow: 0 1px 0 #134e4a; }
+  .bigbtn.gold { background: linear-gradient(180deg,#fbbf24,#f59e0b); box-shadow: 0 5px 0 #92400e, 0 8px 16px rgba(0,0,0,.5); }
+  .bigbtn.gold:active { box-shadow: 0 1px 0 #92400e; }
+  #finalscore { font-size: clamp(18px, 3.4vw, 28px); color: #fbbf24; font-weight: bold; text-shadow: 2px 2px 0 #000; }
+  #finalstats { font-size: clamp(13px, 2.2vw, 17px); color: #d1d5db; line-height: 1.8; }
+  .tiny { font-size: 11px; color: #9ca3af; }
+  .err { color: #f87171; font-weight: bold; max-width: 520px; line-height: 1.6; }
+  /* ---------- Touch controls ---------- */
+  #joy {
+    position: absolute; left: 16px; bottom: 16px; z-index: 6;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.4);
+    display: none;
+  }
+  #joystick {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+    margin: -26px 0 0 -26px; border-radius: 50%;
+    background: rgba(45,212,191,.75); border: 2px solid #fff;
+  }
+  #dropbtn {
+    position: absolute; right: 18px; bottom: 30px; z-index: 6;
+    width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fcd34d, #f59e0b 70%);
+    border: 3px solid #000; color: #111827; font-weight: bold; font-size: 17px;
+    font-family: inherit; display: none; align-items: center; justify-content: center;
+    box-shadow: 0 4px 0 #92400e; text-align: center; line-height: 1.1;
+  }
+  #dropbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #92400e; }
+  body.touch #joy { display: block; }
+  body.touch #dropbtn { display: flex; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl"></canvas>
+
+  <div id="hud">
+    <span class="pill" id="hud-score">SCORE 0</span>
+    <span class="pill teal" id="hud-day">DAY 1</span>
+    <span class="pill white" id="hud-deliv">📦 0/5</span>
+    <span id="hullwrap"><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span></span>
+    <span class="pill" id="hud-speed">0 km/h</span>
+    <span class="pill" id="hud-alt">ALT 0 m</span>
+    <span style="flex:1"></span>
+    <button class="hbtn" id="pausebtn" title="Pause (P)">⏸</button>
+    <button class="hbtn" id="mutebtn" title="Mute (M)">🔊</button>
+  </div>
+  <div id="toast"></div>
+
+  <div id="joy"><div id="joystick"></div></div>
+  <button id="dropbtn">DROP<br>📦</button>
+
+  <div class="screen" id="titlescreen">
+    <h1>ROBO-<span class="teal">GARUDA</span><br>✈️ SKY DELIVERY ✈️</h1>
+    <div class="sub">"From the village, for the village." — autonomous cargo plane</div>
+    <div class="rules">
+      Fly over remote villages and <b>drop medicine, food &amp; spare parts</b> on the red target circles.<br>
+      <b>WASD / Arrows</b> — steer &nbsp;·&nbsp; <b>SHIFT</b> — speed boost &nbsp;·&nbsp; <b>SPACE</b> — drop crate<br>
+      <b>P</b> — pause &nbsp;·&nbsp; <b>M</b> — mute<br>
+      Deliver <b>5 crates a day</b> to reach the next day. Wind gets stronger, mountains taller, birds faster.<br>
+      Avoid <b>mountains, birds &amp; storm clouds</b> — you have <b>3 hull</b>. Bullseye drops earn a bonus!
+    </div>
+    <button class="bigbtn" id="startbtn">▶ TAKE OFF</button>
+    <div class="tiny">A Meshy Z-Axis Awards Gaming entry · ROBO-GARUDA · #ZAxisAwards @MeshyAI</div>
+  </div>
+
+  <div class="screen hidden" id="gameoverscreen">
+    <h2>✈️ FLIGHT OVER ✈️</h2>
+    <div id="finalscore">SCORE 0</div>
+    <div id="finalstats"></div>
+    <button class="bigbtn gold" id="restartbtn">↻ FLY AGAIN</button>
+    <div class="tiny">ROBO-GARUDA: Sky Delivery · Meshy Z-Axis Awards</div>
+  </div>
+
+  <div class="screen hidden" id="errorscreen">
+    <h2>⚠️ COULD NOT LOAD 3D ⚠️</h2>
+    <div class="err" id="errormsg">Three.js failed to load. Please check your internet connection and reload the page.</div>
+    <button class="bigbtn gold" onclick="location.reload()">↻ RELOAD</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   ROBO-GARUDA: Sky Delivery — a 3D third-person cargo delivery game.
+   Three.js (CDN) is the only external dependency. Airplane, terrain,
+   villages, obstacles and sounds are all built from code.
+   ===================================================================== */
+if (!window.THREE) {
+  document.getElementById('titlescreen').classList.add('hidden');
+  document.getElementById('errorscreen').classList.remove('hidden');
+  throw new Error('Three.js failed to load from CDN');
+}
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+/* ---------------- constants & state ---------------- */
+const X_LIMIT = 55;          // lateral flight bounds
+const Y_MIN = 6, Y_MAX = 72; // altitude bounds
+const SPAWN_Z = -430;        // objects spawn this far ahead
+const KILL_Z = 45;           // objects despawn behind the plane
+const TARGET_R = 10;         // delivery target radius (world units)
+const BULLSEYE_R = 4.5;
+
+let state = 'title';           // 'title' | 'playing' | 'gameover'
+let paused = false, muted = false;
+let score = 0, best = 0;
+let day = 1, deliveries = 0, hull = 3;
+let dropCooldown = 0, time = 0, shakeT = 0, shakeMag = 0;
+let invulnT = 0, bannerT = 0;
+let totalDelivered = 0, totalMissed = 0;
+let worldSpeed = 0, baseSpeed = 26, boost = false;
+let windX = 0, windTarget = 0, windT = 0;
+try { best = parseInt(localStorage.getItem('robo-garuda-best') || '0', 10) || 0; } catch (e) { best = 0; }
+
+const keys = new Set();
+const joy = { active: false, dx: 0, dy: 0 };
+
+/* world entity lists (z grows toward the camera; plane sits near z=0) */
+let villages = [], mountains = [], birds = [], storms = [], clouds = [], crates = [], parts = [];
+let distVillage = 0, gapVillage = 260, distMountain = 0, gapMountain = 260;
+let nextBirdT = 4, nextStormT = 16, firstVillageOfDay = true;
+
+/* ---------------- audio (synthesized, no assets) ---------------- */
+let AC = null, engineOsc = null, engineGain = null, engineFilter = null, engineOn = false;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (AC && AC.state === 'suspended') { AC.resume(); }
+  return AC;
+}
+function tone(f0, f1, dur, type, vol, delay) {
+  if (muted) return;
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (delay || 0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(f0, t0);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + dur);
+  g.gain.setValueAtTime(vol || 0.2, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur, vol, freq) {
+  if (muted) return;
+  const ac = audio(); if (!ac) return;
+  const len = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 800;
+  const g = ac.createGain(); g.gain.value = vol || 0.3;
+  src.connect(f); f.connect(g); g.connect(ac.destination);
+  src.start();
+}
+function startEngine() {
+  const ac = audio(); if (!ac || engineOn) return;
+  engineOsc = ac.createOscillator(); engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 58;
+  engineFilter = ac.createBiquadFilter(); engineFilter.type = 'lowpass'; engineFilter.frequency.value = 320;
+  engineGain = ac.createGain(); engineGain.gain.value = 0.0;
+  engineOsc.connect(engineFilter); engineFilter.connect(engineGain); engineGain.connect(ac.destination);
+  engineOsc.start(); engineOn = true;
+}
+function setEngine(norm) {
+  if (!engineOn || !engineOsc || !AC) return;
+  engineGain.gain.setTargetAtTime(muted ? 0 : 0.035 + norm * 0.03, AC.currentTime, 0.1);
+  engineOsc.frequency.setTargetAtTime(52 + norm * 48, AC.currentTime, 0.1);
+}
+function stopEngine() {
+  if (engineOsc) { try { engineOsc.stop(); } catch (e) {} engineOsc = null; engineOn = false; }
+}
+function sfxDrop()    { noiseBurst(0.35, 0.25, 1400); tone(600, 180, 0.35, 'sine', 0.12); }
+function sfxDeliver() { tone(660, 660, 0.12, 'sine', 0.22); tone(880, 880, 0.18, 'sine', 0.22, 0.1); tone(1320, 1320, 0.3, 'sine', 0.18, 0.22); }
+function sfxCrash()   { noiseBurst(0.5, 0.5, 500); tone(120, 40, 0.5, 'sawtooth', 0.3); }
+function sfxDay()     { tone(523, 523, 0.14, 'triangle', 0.2); tone(659, 659, 0.14, 'triangle', 0.2, 0.13); tone(784, 784, 0.3, 'triangle', 0.22, 0.26); }
+function sfxMiss()    { tone(320, 200, 0.3, 'sine', 0.15); }
+
+/* ---------------- three.js setup ---------------- */
+let renderer, scene, camera, planeGroup, propGroup, crateMesh, clock;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+} catch (e) {
+  $('titlescreen').classList.add('hidden');
+  $('errormsg').textContent = 'WebGL is not available in this browser, so the 3D game cannot start.';
+  $('errorscreen').classList.remove('hidden');
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(960, 540);
+if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x9fd8ef, 140, 460);
+
+camera = new THREE.PerspectiveCamera(62, 960 / 540, 0.1, 1200);
+camera.position.set(0, 26, 16);
+
+const hemi = new THREE.HemisphereLight(0xbfe8ff, 0x3f7a3a, 0.95);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2cc, 1.5);
+sun.position.set(-80, 140, 60);
+scene.add(sun);
+
+/* materials (shared) */
+const M = {
+  teal: new THREE.MeshLambertMaterial({ color: 0x0d9488 }),
+  tealDark: new THREE.MeshLambertMaterial({ color: 0x0f766e }),
+  gold: new THREE.MeshLambertMaterial({ color: 0xf59e0b }),
+  goldLight: new THREE.MeshLambertMaterial({ color: 0xfbbf24 }),
+  white: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
+  glass: new THREE.MeshLambertMaterial({ color: 0x7dd3fc }),
+  brown: new THREE.MeshLambertMaterial({ color: 0x92400e }),
+  crate: new THREE.MeshLambertMaterial({ color: 0xb45309 }),
+  red: new THREE.MeshLambertMaterial({ color: 0xdc2626 }),
+  dark: new THREE.MeshLambertMaterial({ color: 0x1f2937 }),
+  grey: new THREE.MeshLambertMaterial({ color: 0x6b7280 }),
+  rock: new THREE.MeshLambertMaterial({ color: 0x78716c }),
+  snow: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
+  green: new THREE.MeshLambertMaterial({ color: 0x4d9b3a }),
+  greenDark: new THREE.MeshLambertMaterial({ color: 0x2f6b28 }),
+  river: new THREE.MeshLambertMaterial({ color: 0x38bdf8 }),
+  storm: new THREE.MeshLambertMaterial({ color: 0x4b5563 }),
+  bird: new THREE.MeshLambertMaterial({ color: 0x111827 }),
+};
+function box(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+function cone(r, h, mat, seg) { return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg || 8), mat); }
+
+/* ---------------- static terrain ---------------- */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1400), M.green);
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(0, 0, -500);
+scene.add(ground);
+
+/* river ribbon on the left side of the valley */
+const river = box(26, 0.4, 1400, M.river);
+river.position.set(-78, 0.2, -500);
+scene.add(river);
+
+/* decorative low hills */
+for (let i = 0; i < 46; i++) {
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(rand(14, 34), 8, 6), Math.random() < 0.5 ? M.greenDark : M.green);
+  const side = Math.random() < 0.5 ? -1 : 1;
+  hill.position.set(side * rand(85, 260), 0, rand(-620, 120));
+  hill.scale.y = 0.28;
+  scene.add(hill);
+}
+/* distant mountain backdrop */
+for (let i = 0; i < 14; i++) {
+  const h = rand(90, 170);
+  const m = cone(rand(50, 90), h, M.rock, 6);
+  m.position.set(rand(-420, 420), h / 2 - 4, -560 - rand(0, 80));
+  scene.add(m);
+  const cap = cone(m.geometry.parameters.radius * 0.42, h * 0.28, M.snow, 6);
+  cap.position.set(m.position.x, h - 4 - h * 0.14 + h * 0.14, m.position.z);
+  cap.position.y = m.position.y + h / 2 - h * 0.14;
+  scene.add(cap);
+}
+/* sun disc in the sky */
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(22, 24),
+  new THREE.MeshBasicMaterial({ color: 0xfde68a, fog: false }));
+sunDisc.position.set(-150, 150, -520);
+sunDisc.lookAt(camera.position);
+scene.add(sunDisc);
+
+/* drifting decorative clouds */
+const decorClouds = [];
+for (let i = 0; i < 10; i++) {
+  const g = new THREE.Group();
+  for (let j = 0; j < 3; j++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(6, 11), 8, 6), M.white);
+    s.position.set(j * rand(7, 10) - 9, rand(-1, 2), rand(-3, 3));
+    s.scale.y = 0.55;
+    g.add(s);
+  }
+  g.position.set(rand(-180, 180), rand(70, 110), rand(-500, 80));
+  g.userData.vx = rand(1, 3);
+  scene.add(g);
+  decorClouds.push(g);
+}
+
+/* ---------------- the ROBO-GARUDA airplane ---------------- */
+function buildPlane() {
+  const g = new THREE.Group();
+  // fuselage: teal cylinder along Z, nose toward -Z (forward)
+  const fus = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.85, 6.4, 10), M.teal);
+  fus.rotation.x = Math.PI / 2;
+  g.add(fus);
+  // gold nose cone
+  const nose = cone(1.05, 1.6, M.gold, 10);
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -4.0;
+  g.add(nose);
+  // gold trim stripe
+  const stripe = box(2.16, 0.22, 5.2, M.gold);
+  stripe.position.set(0, -0.1, 0.2);
+  g.add(stripe);
+  // cockpit canopy
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), M.glass);
+  canopy.scale.set(0.9, 0.62, 1.5);
+  canopy.position.set(0, 0.85, -1.6);
+  g.add(canopy);
+  // main wings (gold-tipped)
+  const wingL = box(5.4, 0.18, 1.9, M.tealDark); wingL.position.set(-3.4, -0.25, -0.4); g.add(wingL);
+  const wingR = box(5.4, 0.18, 1.9, M.tealDark); wingR.position.set(3.4, -0.25, -0.4); g.add(wingR);
+  const tipL = box(0.7, 0.2, 1.9, M.gold); tipL.position.set(-6.3, -0.25, -0.4); g.add(tipL);
+  const tipR = box(0.7, 0.2, 1.9, M.gold); tipR.position.set(6.3, -0.25, -0.4); g.add(tipR);
+  // tail: vertical fin + horizontal stabilizer
+  const fin = box(0.22, 2.2, 1.6, M.teal); fin.position.set(0, 1.35, 2.9); fin.rotation.x = 0.35; g.add(fin);
+  const finTip = box(0.24, 0.7, 1.0, M.gold); finTip.position.set(0, 2.25, 3.15); finTip.rotation.x = 0.35; g.add(finTip);
+  const stab = box(4.4, 0.16, 1.1, M.tealDark); stab.position.set(0, 0.35, 3.0); g.add(stab);
+  // propeller: hub + 2 blades, spins around Z at the nose
+  propGroup = new THREE.Group();
+  propGroup.position.set(0, 0, -5.0);
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), M.dark);
+  propGroup.add(hub);
+  const b1 = box(0.34, 4.6, 0.12, M.dark); propGroup.add(b1);
+  const b2 = box(0.34, 4.6, 0.12, M.dark); b2.rotation.z = Math.PI / 2; propGroup.add(b2);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.35, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.10, side: THREE.DoubleSide }));
+  propGroup.add(disc);
+  g.add(propGroup);
+  // cargo crate slung under the belly (hidden while a drop is in the air)
+  crateMesh = box(1.5, 1.1, 1.5, M.crate);
+  crateMesh.position.set(0, -1.55, 0.4);
+  g.add(crateMesh);
+  const strap = box(1.56, 0.18, 1.56, M.brown);
+  strap.position.set(0, -1.15, 0.4);
+  g.add(strap);
+  g.position.set(0, 22, 0);
+  scene.add(g);
+  return g;
+}
+planeGroup = buildPlane();
+const plane = { x: 0, y: 22, vx: 0, vy: 0, bank: 0, prop: 0, armed: true };
+
+/* ---------------- entity factories ---------------- */
+function makeVillage(z) {
+  const g = new THREE.Group();
+  const isFirst = firstVillageOfDay;
+  firstVillageOfDay = false;
+  const x = isFirst ? 0 : rand(-48, 48);
+  const n = 2 + Math.floor(Math.random() * 3);
+  let hx = -((n - 1) * 11) / 2;
+  for (let i = 0; i < n; i++) {
+    const w = rand(6, 9), h = rand(4, 6), d = rand(6, 8);
+    const house = box(w, h, d, pick([M.white, M.goldLight, M.teal]));
+    house.position.set(hx, h / 2, rand(-8, 8));
+    g.add(house);
+    const roof = cone(Math.max(w, d) * 0.75, rand(2.5, 4), pick([M.brown, M.red, M.gold]), 4);
+    roof.position.set(hx, h + roof.geometry.parameters.height / 2, house.position.z);
+    roof.rotation.y = Math.PI / 4;
+    g.add(roof);
+    hx += 11;
+  }
+  // target ring on the field next to the houses — first village of the day
+  // keeps its target near the flight path so the opening delivery is fair
+  const tx = isFirst ? x + rand(-4, 4) : x + rand(14, 26) * (Math.random() < 0.5 ? -1 : 1);
+  const tz = z + rand(-6, 6);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(TARGET_R - 1.6, TARGET_R, 32),
+    new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(tx - x, 0.15, tz - z);
+  g.add(ring);
+  const bull = new THREE.Mesh(new THREE.CircleGeometry(BULLSEYE_R, 24),
+    new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+  bull.rotation.x = -Math.PI / 2;
+  bull.position.set(tx - x, 0.16, tz - z);
+  g.add(bull);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(1.4, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+  dot.rotation.x = -Math.PI / 2;
+  dot.position.set(tx - x, 0.17, tz - z);
+  g.add(dot);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return { group: g, x, z, tx, tz, delivered: false, pulse: Math.random() * TAU };
+}
+function makeMountain(z, clearCenter) {
+  const g = new THREE.Group();
+  const h = rand(24, 30 + day * 4);
+  const r = rand(13, 20);
+  const m = cone(r, h, M.rock, 7);
+  m.position.y = h / 2;
+  g.add(m);
+  if (h > 30) {
+    const cap = cone(r * 0.42, h * 0.3, M.snow, 7);
+    cap.position.y = h - h * 0.15;
+    g.add(cap);
+  }
+  const mx = clearCenter ? (Math.random() < 0.5 ? -1 : 1) * rand(28, 58) : rand(-58, 58);
+  g.position.set(mx, 0, z);
+  scene.add(g);
+  return { group: g, x: g.position.x, z, h, r };
+}
+function makeBird(z) {
+  const g = new THREE.Group();
+  const body = cone(0.9, 2.6, M.bird, 4);
+  body.rotation.x = Math.PI / 2;
+  g.add(body);
+  const wL = box(2.6, 0.12, 0.9, M.bird); wL.position.set(-1.5, 0.2, 0); g.add(wL);
+  const wR = box(2.6, 0.12, 0.9, M.bird); wR.position.set(1.5, 0.2, 0); g.add(wR);
+  g.position.set(rand(-50, 50), rand(14, 55), z);
+  scene.add(g);
+  return { group: g, x: g.position.x, y: g.position.y, z, flap: Math.random() * TAU, extra: rand(8, 16) };
+}
+function makeStorm(z) {
+  const g = new THREE.Group();
+  const r = rand(13, 18);
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(6, 9), 8, 6), M.storm);
+    s.position.set(rand(-8, 8), rand(-2, 3), rand(-6, 6));
+    s.scale.y = 0.6;
+    g.add(s);
+  }
+  g.position.set(rand(-45, 45), rand(26, 48), z);
+  scene.add(g);
+  return { group: g, x: g.position.x, y: g.position.y, z, r };
+}
+function dropCrateMesh() {
+  const g = new THREE.Group();
+  const c = box(1.6, 1.2, 1.6, M.crate);
+  g.add(c);
+  const chute = cone(2.4, 1.8, new THREE.MeshLambertMaterial({ color: 0xf8fafc }), 8);
+  chute.position.y = 2.6;
+  chute.visible = false;
+  g.add(chute);
+  const c2 = box(1.66, 0.2, 1.66, M.brown);
+  c2.position.y = 0.4;
+  g.add(c2);
+  scene.add(g);
+  return { group: g, chute, x: plane.x, y: plane.y - 2, z: 0, vy: 0, t: 0, landed: false };
+}
+function spawnParticles(x, y, z, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9),
+      new THREE.MeshBasicMaterial({ color }));
+    p.position.set(x, y, z);
+    scene.add(p);
+    parts.push({ mesh: p, vx: rand(-speed, speed), vy: rand(0, speed), vz: rand(-speed, speed), t: rand(0.5, 1.0) });
+  }
+}
+
+/* ---------------- input ---------------- */
+const GAME_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'];
+window.addEventListener('keydown', (e) => {
+  if (GAME_KEYS.includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (e.code === 'Space') tryDrop();
+  if (e.code === 'KeyP') togglePause();
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'Enter' && state !== 'playing') startGame();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+const joyEl = $('joy'), stickEl = $('joystick');
+let joyId = null;
+function joyPos(t) {
+  const r = joyEl.getBoundingClientRect();
+  let dx = (t.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let dy = (t.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const len = Math.hypot(dx, dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  return { dx, dy };
+}
+joyEl.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.changedTouches[0]; joyId = t.identifier; joy.active = true;
+  const p = joyPos(t); joy.dx = p.dx; joy.dy = p.dy;
+  stickEl.style.transform = 'translate(' + (p.dx * 32) + 'px,' + (p.dy * 32) + 'px)';
+}, { passive: false });
+joyEl.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      const p = joyPos(t); joy.dx = p.dx; joy.dy = p.dy;
+      stickEl.style.transform = 'translate(' + (p.dx * 32) + 'px,' + (p.dy * 32) + 'px)';
+    }
+  }
+}, { passive: false });
+function joyEnd(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      joyId = null; joy.active = false; joy.dx = 0; joy.dy = 0;
+      stickEl.style.transform = 'translate(0px,0px)';
+    }
+  }
+}
+joyEl.addEventListener('touchend', joyEnd);
+joyEl.addEventListener('touchcancel', joyEnd);
+$('dropbtn').addEventListener('touchstart', (e) => { e.preventDefault(); tryDrop(); }, { passive: false });
+$('dropbtn').addEventListener('mousedown', (e) => { e.preventDefault(); tryDrop(); });
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+
+/* ---------------- difficulty ---------------- */
+function diff() {
+  return {
+    speed: 26 + day * 2.5,                    // world scroll u/s
+    wind: (day - 1) * 2.2,                    // max lateral wind drift u/s
+    mtnGap: Math.max(150, 260 - day * 18),    // z distance between mountains
+    birdGap: Math.max(2.4, 6 - day * 0.5),    // seconds between birds
+    stormGap: day >= 2 ? Math.max(10, 20 - day) : 9999,
+    villageGap: 250
+  };
+}
+function spawnAhead(scroll) {
+  const d = diff();
+  distVillage += scroll;
+  if (distVillage >= gapVillage) {
+    villages.push(makeVillage(SPAWN_Z));
+    distVillage = 0;
+    gapVillage = d.villageGap + rand(0, 90);
+  }
+  distMountain += scroll;
+  if (distMountain >= gapMountain) {
+    mountains.push(makeMountain(SPAWN_Z - rand(0, 120)));
+    distMountain = 0;
+    gapMountain = d.mtnGap + rand(0, 140);
+  }
+}
+function preplace() {
+  // opening field: first village dead ahead (x=0) so day 1 starts gently
+  villages.push(makeVillage(-260));
+  villages.push(makeVillage(-510));
+  villages.push(makeVillage(-760));
+  mountains.push(makeMountain(-330, true));
+  mountains.push(makeMountain(-590, true));
+}
+function clearWorld() {
+  for (const list of [villages, mountains, birds, storms, crates]) {
+    for (const e of list) scene.remove(e.group);
+  }
+  for (const p of parts) scene.remove(p.mesh);
+  villages = []; mountains = []; birds = []; storms = []; crates = []; parts = [];
+  distVillage = 0; gapVillage = 260; distMountain = 0; gapMountain = 260;
+  nextBirdT = 10; nextStormT = 16; firstVillageOfDay = true;
+  preplace();
+}
+
+/* ---------------- game flow ---------------- */
+function startGame() {
+  audio(); startEngine();
+  score = 0; day = 1; deliveries = 0; hull = 3;
+  totalDelivered = 0; totalMissed = 0;
+  dropCooldown = 0; invulnT = 0; shakeT = 0; bannerT = 0;
+  plane.x = 0; plane.y = 22; plane.vx = 0; plane.vy = 0; plane.bank = 0; plane.armed = true;
+  crateMesh.visible = true;
+  clearWorld();
+  state = 'playing'; paused = false;
+  $('titlescreen').classList.add('hidden');
+  $('gameoverscreen').classList.add('hidden');
+  toast('DAY 1 — Deliver 5 crates!', 2.4);
+  updateHull(); updateHUD();
+}
+function gameOver() {
+  state = 'gameover';
+  stopEngine();
+  if (score > best) { best = score; try { localStorage.setItem('robo-garuda-best', String(best)); } catch (e) {} }
+  $('finalscore').textContent = 'SCORE ' + score + '  ·  BEST ' + best;
+  $('finalstats').innerHTML =
+    'Day reached: <b>' + day + '</b> &nbsp;·&nbsp; Deliveries: <b>' + totalDelivered + '</b> &nbsp;·&nbsp; Missed crates: <b>' + totalMissed + '</b><br>' +
+    'ROBO-GARUDA completed ' + totalDelivered + ' deliveries for the villages. Fly again!';
+  $('gameoverscreen').classList.remove('hidden');
+}
+function toast(msg, dur) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  bannerT = dur || 2;
+}
+function tryDrop() {
+  if (state !== 'playing' || paused) return;
+  if (dropCooldown > 0 || !plane.armed) return;
+  plane.armed = false;
+  crateMesh.visible = false;
+  dropCooldown = 0.7;
+  crates.push(dropCrateMesh());
+  sfxDrop();
+  setTimeout(() => { plane.armed = true; crateMesh.visible = true; }, 900);
+}
+function hurtPlayer() {
+  if (invulnT > 0 || state !== 'playing') return;
+  hull -= 1; updateHull();
+  sfxCrash();
+  shakeT = 0.5; shakeMag = 1.2;
+  spawnParticles(plane.x, plane.y, 0, 0xf97316, 22, 9);
+  spawnParticles(plane.x, plane.y, 0, 0x78716c, 12, 6);
+  toast('HULL HIT!', 1.2);
+  if (hull <= 0) { gameOver(); return; }
+  plane.y = 34; plane.vy = 0; plane.x = 0; plane.vx = 0;
+  invulnT = 2.5;
+}
+function deliver(crate) {
+  let bestD = Infinity, target = null;
+  for (const v of villages) {
+    if (v.delivered) continue;
+    const d = Math.hypot(crate.x - v.tx, crate.z - v.tz);
+    if (d < bestD) { bestD = d; target = v; }
+  }
+  if (target && bestD <= TARGET_R) {
+    target.delivered = true;
+    const bull = bestD <= BULLSEYE_R;
+    const pts = bull ? 150 : 100;
+    score += pts;
+    deliveries += 1;
+    totalDelivered += 1;
+    spawnParticles(crate.x, 2, crate.z, 0x22c55e, 20, 8);
+    spawnParticles(crate.x, 2, crate.z, 0xfbbf24, 12, 6);
+    toast(bull ? '🎯 BULLSEYE! +' + pts : '📦 DELIVERED! +' + pts, 1.4);
+    sfxDeliver();
+    updateHUD();
+    if (deliveries >= 5) {
+      day += 1; deliveries = 0; firstVillageOfDay = true;
+      toast('DAY ' + day + ' — wind is stronger!', 2.4);
+      sfxDay();
+      updateHUD();
+    }
+  } else {
+    totalMissed += 1;
+    toast('Crate missed the target…', 1.2);
+    sfxMiss();
+  }
+}
+function updateHull() {
+  const hearts = document.querySelectorAll('#hullwrap .heart');
+  hearts.forEach((h, i) => h.classList.toggle('off', i >= hull));
+}
+
+/* ---------------- update ---------------- */
+function update(dt) {
+  time += dt;
+  const d = diff();
+  boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const targetSpeed = d.speed * (boost ? 1.55 : 1);
+  worldSpeed += (targetSpeed - worldSpeed) * Math.min(1, dt * 2);
+  let speedNorm = clamp((worldSpeed - 20) / 30, 0, 1);
+
+  // wind gusts that push the plane sideways
+  windT -= dt;
+  if (windT <= 0) { windTarget = rand(-d.wind, d.wind); windT = rand(1.5, 3.5); }
+  windX += (windTarget - windX) * Math.min(1, dt * 1.5);
+
+  // --- plane steering ---
+  let ax = 0, ay = 0;
+  if (keys.has('ArrowLeft') || keys.has('KeyA')) ax -= 1;
+  if (keys.has('ArrowRight') || keys.has('KeyD')) ax += 1;
+  if (keys.has('ArrowUp') || keys.has('KeyW')) ay += 1;
+  if (keys.has('ArrowDown') || keys.has('KeyS')) ay -= 1;
+  if (joy.active) { ax += joy.dx; ay -= joy.dy; }
+  const ACC = 55;
+  plane.vx += ax * ACC * dt;
+  plane.vy += ay * ACC * dt;
+  plane.vx += windX * dt * 0.9;
+  plane.vx *= Math.pow(0.12, dt);   // lateral damping
+  plane.vy *= Math.pow(0.12, dt);   // vertical damping
+  plane.vx = clamp(plane.vx, -38, 38);
+  plane.vy = clamp(plane.vy, -30, 30);
+  plane.x = clamp(plane.x + plane.vx * dt, -X_LIMIT, X_LIMIT);
+  plane.y = clamp(plane.y + plane.vy * dt, Y_MIN, Y_MAX);
+  plane.bank += ((-plane.vx * 0.022) - plane.bank) * Math.min(1, dt * 8);
+  plane.prop += dt * (26 + speedNorm * 30);
+
+  if (dropCooldown > 0) dropCooldown -= dt;
+  if (invulnT > 0) invulnT -= dt;
+  if (shakeT > 0) shakeT -= dt;
+
+  // --- storm slow-down + shake ---
+  let inStorm = false;
+  for (const s of storms) {
+    if (Math.hypot(plane.x - s.x, plane.y - s.y, 0 - s.z) < s.r + 4) { inStorm = true; break; }
+  }
+  if (inStorm) {
+    worldSpeed *= Math.pow(0.55, dt);
+    shakeT = Math.max(shakeT, 0.1); shakeMag = 0.5;
+    if (Math.random() < dt * 8) {
+      spawnParticles(plane.x + rand(-8, 8), plane.y + rand(4, 10), -4, 0x60a5fa, 1, 2);
+    }
+  }
+
+  // --- scroll world ---
+  const scroll = worldSpeed * dt;
+  for (const v of villages) { v.z += scroll; v.tz += scroll; v.group.position.z = v.z; v.pulse += dt * 3; }
+  for (const m of mountains) { m.z += scroll; m.group.position.z = m.z; }
+  for (const b of birds) { b.z += (scroll + b.extra * dt); b.group.position.z = b.z; b.flap += dt * 10; b.group.position.y = b.y + Math.sin(time * 3 + b.flap) * 1.2; }
+  for (const s of storms) { s.z += scroll * 0.85; s.group.position.z = s.z; }
+
+  // --- spawners ---
+  spawnAhead(scroll);
+  nextBirdT -= dt;
+  if (nextBirdT <= 0) { birds.push(makeBird(SPAWN_Z - rand(0, 120))); nextBirdT = diff().birdGap + rand(0, 2); }
+  nextStormT -= dt;
+  if (nextStormT <= 0) { storms.push(makeStorm(SPAWN_Z - rand(0, 150))); nextStormT = diff().stormGap + rand(0, 6); }
+
+  // --- despawn behind ---
+  villages = villages.filter((v) => { if (v.z > KILL_Z) { scene.remove(v.group); return false; } return true; });
+  mountains = mountains.filter((m) => { if (m.z > KILL_Z) { scene.remove(m.group); return false; } return true; });
+  birds = birds.filter((b) => { if (b.z > KILL_Z) { scene.remove(b.group); return false; } return true; });
+  storms = storms.filter((s) => { if (s.z > KILL_Z) { scene.remove(s.group); return false; } return true; });
+
+  // --- crates ---
+  for (const c of crates) {
+    if (c.landed) continue;
+    c.t += dt;
+    c.vy += 26 * dt;
+    if (c.t > 0.45) { c.chute.visible = true; c.vy = Math.min(c.vy, 7); }
+    c.y -= c.vy * dt;
+    c.x += windX * 0.7 * dt;
+    c.z += scroll;
+    c.group.position.set(c.x, Math.max(0.7, c.y), c.z);
+    c.group.rotation.y += dt * 0.8;
+    if (c.y <= 0.7) { c.landed = true; c.landedAt = time; c.group.position.y = 0.7; deliver(c); }
+  }
+  crates = crates.filter((c) => {
+    if (c.landed && c.z > KILL_Z) { scene.remove(c.group); return false; }
+    if (c.landed && time - (c.landedAt || 0) > 6) { scene.remove(c.group); return false; }
+    return true;
+  });
+
+  // --- particles ---
+  for (const p of parts) {
+    p.t -= dt;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.vy -= 12 * dt;
+    p.mesh.scale.setScalar(Math.max(0.01, p.t));
+  }
+  parts = parts.filter((p) => { if (p.t <= 0) { scene.remove(p.mesh); return false; } return true; });
+
+  // --- collisions ---
+  if (invulnT <= 0) {
+    if (plane.y <= Y_MIN + 0.5) { hurtPlayer(); }
+    for (const m of mountains) {
+      const dx = plane.x - m.x, dz = 0 - m.z;
+      if (Math.abs(dz) < m.r && Math.abs(dx) < m.r) {
+        const edge = m.r * (1 - plane.y / m.h);
+        if (Math.abs(dx) < Math.max(2, edge) && plane.y < m.h) { hurtPlayer(); break; }
+      }
+    }
+    for (const b of birds) {
+      if (Math.hypot(plane.x - b.x, plane.y - b.y, 0 - b.z) < 4.5) { hurtPlayer(); scene.remove(b.group); birds.splice(birds.indexOf(b), 1); break; }
+    }
+  }
+
+  // --- engine sound + HUD ---
+  setEngine(speedNorm);
+  updateHUD();
+}
+
+/* ---------------- HUD ---------------- */
+const hudCache = {};
+function setText(id, v) {
+  if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; }
+}
+function updateHUD() {
+  setText('hud-score', 'SCORE ' + score);
+  setText('hud-day', 'DAY ' + day);
+  setText('hud-deliv', '📦 ' + deliveries + '/5');
+  setText('hud-speed', Math.round(worldSpeed * 3.6 * 2.4) + ' km/h');
+  setText('hud-alt', 'ALT ' + Math.round(plane.y * 2) + ' m');
+}
+function toggleMute() {
+  muted = !muted;
+  $('mutebtn').textContent = muted ? '🔇' : '🔊';
+  if (muted && engineGain) engineGain.gain.value = 0;
+}
+function togglePause() {
+  if (state !== 'playing') return;
+  paused = !paused;
+  $('pausebtn').textContent = paused ? '▶' : '⏸';
+  toast(paused ? '⏸ PAUSED' : '▶ FLYING', 0.9);
+}
+$('startbtn').addEventListener('click', startGame);
+$('restartbtn').addEventListener('click', startGame);
+$('mutebtn').addEventListener('click', toggleMute);
+$('pausebtn').addEventListener('click', togglePause);
+window.addEventListener('resize', () => {
+  const w = $('wrap').clientWidth, h = $('wrap').clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+});
+
+/* ---------------- render ---------------- */
+const camTarget = new THREE.Vector3(0, 26, 16);
+const lookTarget = new THREE.Vector3(0, 20, -20);
+function render(dt) {
+  // plane transform (blink while invulnerable)
+  planeGroup.position.set(plane.x, plane.y, 0);
+  planeGroup.rotation.z = plane.bank;
+  planeGroup.rotation.y = -plane.vx * 0.008;
+  planeGroup.rotation.x = plane.vy * 0.006;
+  planeGroup.visible = !(invulnT > 0 && Math.floor(time * 12) % 2 === 0);
+  propGroup.rotation.z = plane.prop;
+  // gentle bob for parked plane on the title screen
+  if (state === 'title') {
+    planeGroup.position.y = 22 + Math.sin(time * 1.4) * 1.5;
+    propGroup.rotation.z = time * 8;
+  }
+  // chase camera with lag + shake
+  const cx = plane.x * 0.55, cy = plane.y + 7.5, cz = 15;
+  camTarget.x += (cx - camTarget.x) * Math.min(1, dt * 4);
+  camTarget.y += (cy - camTarget.y) * Math.min(1, dt * 4);
+  camTarget.z += (cz - camTarget.z) * Math.min(1, dt * 4);
+  let shx = 0, shy = 0;
+  if (shakeT > 0) { shx = rand(-shakeMag, shakeMag); shy = rand(-shakeMag, shakeMag); }
+  camera.position.set(camTarget.x + shx, camTarget.y + shy, camTarget.z);
+  lookTarget.set(plane.x * 0.8, plane.y + 1, -24);
+  camera.lookAt(lookTarget);
+  camera.rotation.z += plane.bank * 0.35;
+  // drifting decorative clouds
+  for (const c of decorClouds) {
+    c.position.x += c.userData.vx * dt;
+    if (c.position.x > 220) c.position.x = -220;
+  }
+  // pulse target rings so the next delivery is easy to spot
+  for (const v of villages) {
+    if (v.delivered) continue;
+    const s = 1 + Math.sin(v.pulse) * 0.08;
+    v.group.children.forEach((ch) => { if (ch.geometry && ch.geometry.type === 'RingGeometry') ch.scale.setScalar(s); });
+  }
+  // toast fade
+  if (bannerT > 0) {
+    bannerT -= dt;
+    if (bannerT <= 0) $('toast').style.opacity = '0';
+  }
+  renderer.render(scene, camera);
+}
+
+/* ---------------- debug handle (for automated playtests) ---------------- */
+window.RG = {
+  get state() { return state; },
+  get score() { return score; },
+  get deliveries() { return deliveries; },
+  get day() { return day; },
+  get hull() { return hull; },
+  get planeX() { return plane.x; },
+  get planeY() { return plane.y; },
+  get paused() { return paused; },
+  get threeReady() { return !!renderer; },
+  nearestVillage() {
+    let bestV = null, bestZ = Infinity;
+    for (const v of villages) {
+      if (v.delivered) continue;
+      if (v.tz > -140 && v.tz < 10 && v.tz < bestZ) { bestZ = v.tz; bestV = v; }
+    }
+    if (!bestV) return null;
+    return { dx: bestV.tx - plane.x, dz: bestV.tz, x: bestV.tx, z: bestV.tz, r: TARGET_R };
+  },
+  start: startGame
+};
+
+/* ---------------- main loop ---------------- */
+clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (state === 'playing' && !paused) update(dt);
+  else if (state === 'title') time += dt;
+  render(dt);
+}
+updateHUD();
+loop();
+</script>
+</body>
+</html>
