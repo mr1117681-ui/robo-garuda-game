@@ -174,6 +174,14 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// joystick response curve: small dead zone, gentle near centre,
+// strong at the edges — touch steering feels forgiving, not twitchy
+function joyCurve(v) {
+  const a = Math.abs(v);
+  if (a < 0.12) return 0;
+  const s = (a - 0.12) / 0.88;
+  return Math.sign(v) * s * s * 1.6;
+}
 
 /* ---------------- constants & state ---------------- */
 const X_LIMIT = 55;          // lateral flight bounds
@@ -273,7 +281,14 @@ try {
   throw e;
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(960, 540);
+// NOTE: updateStyle=false is REQUIRED here. setSize() with the default
+// (true) writes an inline 960x540 style onto the canvas; the resize
+// handler below only updates the drawing buffer, so that inline size
+// would stick forever. On a phone narrower than 960px the canvas then
+// overflows its wrapper and the plane (at canvas centre) slides
+// off-screen to the right. With false, CSS (width/height 100%) sizes
+// the canvas to the wrapper and it can never overflow.
+renderer.setSize(960, 540, false);
 if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 scene = new THREE.Scene();
@@ -369,50 +384,45 @@ for (let i = 0; i < 10; i++) {
 /* ---------------- the ROBO-GARUDA airplane ---------------- */
 function buildPlane() {
   const g = new THREE.Group();
-  // fuselage: teal cylinder along Z, nose toward -Z (forward)
-  const fus = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.85, 6.4, 10), M.teal);
-  fus.rotation.x = Math.PI / 2;
+  // ---- voxel / blocky ROBO-GARUDA: every part is a chunky box ----
+  // fuselage: long teal box, nose toward -Z (forward)
+  const fus = box(2.4, 2.2, 6.4, M.teal);
   g.add(fus);
-  // gold nose cone
-  const nose = cone(1.05, 1.6, M.gold, 10);
-  nose.rotation.x = -Math.PI / 2;
-  nose.position.z = -4.0;
+  // gold nose block
+  const nose = box(2.0, 1.8, 1.3, M.gold);
+  nose.position.set(0, 0, -3.8);
   g.add(nose);
-  // gold trim stripe
-  const stripe = box(2.16, 0.22, 5.2, M.gold);
-  stripe.position.set(0, -0.1, 0.2);
-  g.add(stripe);
-  // cockpit canopy
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), M.glass);
-  canopy.scale.set(0.9, 0.62, 1.5);
-  canopy.position.set(0, 0.85, -1.6);
-  g.add(canopy);
-  // main wings (gold-tipped)
-  const wingL = box(5.4, 0.18, 1.9, M.tealDark); wingL.position.set(-3.4, -0.25, -0.4); g.add(wingL);
-  const wingR = box(5.4, 0.18, 1.9, M.tealDark); wingR.position.set(3.4, -0.25, -0.4); g.add(wingR);
-  const tipL = box(0.7, 0.2, 1.9, M.gold); tipL.position.set(-6.3, -0.25, -0.4); g.add(tipL);
-  const tipR = box(0.7, 0.2, 1.9, M.gold); tipR.position.set(6.3, -0.25, -0.4); g.add(tipR);
-  // tail: vertical fin + horizontal stabilizer
-  const fin = box(0.22, 2.2, 1.6, M.teal); fin.position.set(0, 1.35, 2.9); fin.rotation.x = 0.35; g.add(fin);
-  const finTip = box(0.24, 0.7, 1.0, M.gold); finTip.position.set(0, 2.25, 3.15); finTip.rotation.x = 0.35; g.add(finTip);
-  const stab = box(4.4, 0.16, 1.1, M.tealDark); stab.position.set(0, 0.35, 3.0); g.add(stab);
-  // propeller: hub + 2 blades, spins around Z at the nose
+  // gold band around the fuselage
+  const band = box(2.5, 0.35, 4.6, M.gold);
+  band.position.set(0, -0.2, 0.4);
+  g.add(band);
+  // cockpit: white windshield block on top
+  const cockpit = box(1.7, 0.9, 2.2, M.glass);
+  cockpit.position.set(0, 1.5, -1.4);
+  g.add(cockpit);
+  // main wings (flat boxes, gold tips), high-mounted
+  const wingL = box(5.2, 0.25, 2.0, M.tealDark); wingL.position.set(-3.5, -0.3, -0.4); g.add(wingL);
+  const wingR = box(5.2, 0.25, 2.0, M.tealDark); wingR.position.set(3.5, -0.3, -0.4); g.add(wingR);
+  const tipL = box(0.9, 0.28, 2.0, M.gold); tipL.position.set(-6.4, -0.3, -0.4); g.add(tipL);
+  const tipR = box(0.9, 0.28, 2.0, M.gold); tipR.position.set(6.4, -0.3, -0.4); g.add(tipR);
+  // tail: vertical box fin with gold top + horizontal box stabilizers
+  const fin = box(0.3, 2.4, 1.8, M.teal); fin.position.set(0, 1.6, 2.9); g.add(fin);
+  const finTip = box(0.34, 0.7, 1.1, M.gold); finTip.position.set(0, 2.9, 2.9); g.add(finTip);
+  const stab = box(4.6, 0.2, 1.2, M.tealDark); stab.position.set(0, 0.4, 3.0); g.add(stab);
+  // propeller: spinning cross of two thin gold boxes + cube spinner
   propGroup = new THREE.Group();
-  propGroup.position.set(0, 0, -5.0);
-  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), M.dark);
-  propGroup.add(hub);
-  const b1 = box(0.34, 4.6, 0.12, M.dark); propGroup.add(b1);
-  const b2 = box(0.34, 4.6, 0.12, M.dark); b2.rotation.z = Math.PI / 2; propGroup.add(b2);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.35, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.10, side: THREE.DoubleSide }));
-  propGroup.add(disc);
+  propGroup.position.set(0, 0, -4.9);
+  const spinner = box(0.7, 0.7, 0.7, M.gold);
+  propGroup.add(spinner);
+  const pb1 = box(0.42, 4.8, 0.16, M.gold); propGroup.add(pb1);
+  const pb2 = box(0.42, 4.8, 0.16, M.gold); pb2.rotation.z = Math.PI / 2; propGroup.add(pb2);
   g.add(propGroup);
   // cargo crate slung under the belly (hidden while a drop is in the air)
-  crateMesh = box(1.5, 1.1, 1.5, M.crate);
-  crateMesh.position.set(0, -1.55, 0.4);
+  crateMesh = box(1.6, 1.2, 1.6, M.crate);
+  crateMesh.position.set(0, -1.7, 0.4);
   g.add(crateMesh);
-  const strap = box(1.56, 0.18, 1.56, M.brown);
-  strap.position.set(0, -1.15, 0.4);
+  const strap = box(1.66, 0.2, 1.66, M.gold);
+  strap.position.set(0, -1.2, 0.4);
   g.add(strap);
   g.position.set(0, 22, 0);
   scene.add(g);
@@ -546,6 +556,7 @@ const joyEl = $('joy'), stickEl = $('joystick');
 let joyId = null;
 function joyPos(t) {
   const r = joyEl.getBoundingClientRect();
+  if (!r.width || !r.height) return { dx: 0, dy: 0 };
   let dx = (t.clientX - (r.left + r.width / 2)) / (r.width / 2);
   let dy = (t.clientY - (r.top + r.height / 2)) / (r.height / 2);
   const len = Math.hypot(dx, dy);
@@ -735,18 +746,22 @@ function update(dt) {
   if (keys.has('ArrowRight') || keys.has('KeyD')) ax += 1;
   if (keys.has('ArrowUp') || keys.has('KeyW')) ay += 1;
   if (keys.has('ArrowDown') || keys.has('KeyS')) ay -= 1;
-  if (joy.active) { ax += joy.dx; ay -= joy.dy; }
-  const ACC = 55;
+  if (joy.active) { ax += joyCurve(joy.dx); ay -= joyCurve(joy.dy); }
+  const ACC = 85;
   plane.vx += ax * ACC * dt;
   plane.vy += ay * ACC * dt;
   plane.vx += windX * dt * 0.9;
-  plane.vx *= Math.pow(0.12, dt);   // lateral damping
-  plane.vy *= Math.pow(0.12, dt);   // vertical damping
+  // stronger damping when no input on an axis, so the plane settles
+  // quickly and auto-levels instead of drifting away
+  const dampX = ax === 0 ? 0.02 : 0.10;
+  const dampY = ay === 0 ? 0.02 : 0.10;
+  plane.vx *= Math.pow(dampX, dt);
+  plane.vy *= Math.pow(dampY, dt);
   plane.vx = clamp(plane.vx, -38, 38);
   plane.vy = clamp(plane.vy, -30, 30);
   plane.x = clamp(plane.x + plane.vx * dt, -X_LIMIT, X_LIMIT);
   plane.y = clamp(plane.y + plane.vy * dt, Y_MIN, Y_MAX);
-  plane.bank += ((-plane.vx * 0.022) - plane.bank) * Math.min(1, dt * 8);
+  plane.bank += ((-plane.vx * 0.022) - plane.bank) * Math.min(1, dt * 10);
   plane.prop += dt * (26 + speedNorm * 30);
 
   if (dropCooldown > 0) dropCooldown -= dt;
@@ -885,15 +900,19 @@ function render(dt) {
     planeGroup.position.y = 22 + Math.sin(time * 1.4) * 1.5;
     propGroup.rotation.z = time * 8;
   }
-  // chase camera with lag + shake
-  const cx = plane.x * 0.55, cy = plane.y + 7.5, cz = 15;
-  camTarget.x += (cx - camTarget.x) * Math.min(1, dt * 4);
-  camTarget.y += (cy - camTarget.y) * Math.min(1, dt * 4);
-  camTarget.z += (cz - camTarget.z) * Math.min(1, dt * 4);
+  // chase camera: hard-follows the plane so it stays centred on screen.
+  // Distance adapts to aspect so the plane reads the same size on a
+  // portrait phone as on a wide desktop view.
+  const asp = camera.aspect || 1.78;
+  const camDist = 17 * clamp(1.15 / asp, 1, 1.9);
+  const cx = plane.x, cy = plane.y + 5, cz = camDist;
+  camTarget.x += (cx - camTarget.x) * Math.min(1, dt * 8);
+  camTarget.y += (cy - camTarget.y) * Math.min(1, dt * 8);
+  camTarget.z += (cz - camTarget.z) * Math.min(1, dt * 8);
   let shx = 0, shy = 0;
   if (shakeT > 0) { shx = rand(-shakeMag, shakeMag); shy = rand(-shakeMag, shakeMag); }
   camera.position.set(camTarget.x + shx, camTarget.y + shy, camTarget.z);
-  lookTarget.set(plane.x * 0.8, plane.y + 1, -24);
+  lookTarget.set(plane.x, plane.y, -8);
   camera.lookAt(lookTarget);
   camera.rotation.z += plane.bank * 0.35;
   // drifting decorative clouds
