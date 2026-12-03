@@ -170,6 +170,7 @@ if (!window.THREE) {
 }
 
 const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -841,7 +842,7 @@ function updateHUD() {
   setText('hud-score', 'SCORE ' + score);
   setText('hud-day', 'DAY ' + day);
   setText('hud-deliv', '📦 ' + deliveries + '/5');
-  setText('hud-speed', Math.round(worldSpeed * 3.6 * 2.4) + ' km/h');
+  setText('hud-speed', Math.round(worldSpeed * 3.6) + ' km/h');
   setText('hud-alt', 'ALT ' + Math.round(plane.y * 2) + ' m');
 }
 function toggleMute() {
@@ -931,6 +932,14 @@ window.RG = {
     }
     if (!bestV) return null;
     return { dx: bestV.tx - plane.x, dz: bestV.tz, x: bestV.tx, z: bestV.tz, r: TARGET_R };
+  },
+  debug() {
+    return {
+      state, score, deliveries, day, hull,
+      plane: { x: +plane.x.toFixed(1), y: +plane.y.toFixed(1) },
+      crates: crates.map((c) => ({ x: +c.x.toFixed(1), y: +c.y.toFixed(1), z: +c.z.toFixed(1), landed: c.landed })),
+      villages: villages.filter((v) => !v.delivered).slice(0, 3).map((v) => ({ tx: +v.tx.toFixed(1), tz: +v.tz.toFixed(1) }))
+    };
   },
   start: startGame
 };
